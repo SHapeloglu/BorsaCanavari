@@ -23,6 +23,7 @@ dependencies = [
 dev = [
     "pytest>=8",
     "pgserver",   # yerelde Docker olmadan gomulu Postgres ile test
+    "skfolio",    # test: bagimsiz walk-forward/purge karsilastirmasi (uretimde kullanilmaz)
 ]
 
 [project.scripts]
