@@ -4,6 +4,47 @@ Yeni kayıtlar en üste. Her kayıt: yapılanlar, kararlar ve nedeni, açık sor
 
 ---
 
+## 2026-12-13 — SuperBI `bist_readonly` bağlantısı yeniden kuruldu
+**Yapılanlar (sunucu; salt okunur kontrol değil, rol parolası değişikliği):**
+- Sorun: `postgres-ortak` günlüğünde `bist_readonly` için `password authentication failed` (13 Aralık 17:14 UTC). SuperBI bağlantısı `7071362a` tablo listesinde 502 veriyordu; dashboard tablosu boştu. Parola 7 Aralık'tan sonra değişmişti; neden değiştiği belirlenemedi.
+- `bist_readonly` parolası yeniden üretildi (yerelde; sohbete ve dosyaya yazılmadı), `ALTER ROLE` ile değiştirildi.
+- Parolayla giriş doğrulandı (`predictions` 3750 satır). Yedek: `/data/superbi.db.bak-20261213-ro` (konteyner içi).
+- SuperBI bağlantı kaydı `7071362a` şifreli parolası, uygulamanın kendi `encrypt_password` fonksiyonuyla güncellendi (`connections` tablosunda 1 satır). Roundtrip doğrulandı.
+
+**Kararlar / neden:**
+- Parola, SuperBI'nin giriş bilgisi olmadan yalnızca sunucu tarafında değiştirildi; `apache` parolası bu işlemde kullanılmadı.
+
+**Açık sorunlar:**
+- `apache` parola dosyası yerel gizli dosya deposundan kayboldu; betikler (`dashboard_dogrula.py` vb.) yeniden kullanılamıyor. Parolayı yeniden kaydetmek gerekebilir.
+- Bağlantı testi ve dashboard tablosu kullanıcı tarafından doğrulanacak (SuperBI'de "Test Et").
+- Parola değişikliğinin nedeni (7 Aralık – 13 Aralık arası) bilinmiyor.
+
+**Sıradaki adım:** SuperBI'de `7071362a` için "Test Et" ve dashboard `2416b470` tablosunun yüklendiğinin kontrolü.
+
+---
+
+## 2026-12-07 — SuperBI bağlantısı ve predictions dataset'i eklendi
+**Yapılanlar (sunucu; saat 12:12 İstanbul, cron penceresi dışında):**
+- SuperBI yönetici hesabı `apache` (rol: admin) eklendi. Uygulamanın kayıt yolu kapalı ve yönetici girişi çalışmadığı için `users` tablosuna doğrudan yazıldı (scrypt hash, uygulamanın kendi parametreleriyle). Yedek: `/opt/superbi/data/superbi.db.bak-20261207-apache`. Kullanıcı `selimhapeloglu` (admin) değişmedi.
+- `bist_readonly` parolası yenilendi (`ALTER ROLE`; yeni parola yerelde üretildi, sohbete ve dosyaya yazılmadı; SuperBI bağlantı kaydında şifreli saklanıyor). Önceki kayıtlı parola yanlıştı (sunucu doğrulamasında parola hatası).
+- SuperBI bağlantısı eklendi: `conn_id 7071362a` (postgresql, `postgres-ortak` / `bist_tahmin` / `public`, kullanıcı `bist_readonly`), durum `connected`.
+- Dataset `predictions` eklendi: `dataset_id 05324100`; görünür kolonlar: id, ticker, made_at, horizon_days, prob_up, score, model_version, model_role, created_at, resolved_at, realized_ret, realized_rel_ret, tradable_ret, label_up, label_rel_up, recorded_at (`feature_hash`, `features_json` ve `recorded_at` dışı kalan alanlar dahil değil). `run` çağrısı satır döndürdü.
+- SuperBI konteyneri (`superbi`) başlatıldı; önceden AutoSleep ile durmuştu. Yeniden uyku moduna geçebilir.
+- İlk dashboard: `2416b470` ("BIST tahmin — son tahminler", A4 yatay). Üstte sorumluluk notu (metin widget'ı), altta `predictions` tablosu (dataset `05324100`). Kaydı doğrulandı.
+
+**Kararlar / neden:**
+- SuperBI genel adreste bırakıldı (`superbi.bidanismanlik.com.tr`, nginx'te IP kısıtı yok; giriş yalnızca uygulamanın kendi girişi). Bu, `PROJE.md` #5 ("yalnızca yerel/özel" varsayılanı) ile çelişiyor; karar kullanıcıda, açık.
+- Yeni yönetici yerine `apache` seçildi; kullanıcı talebi.
+
+**Açık sorunlar:**
+- `PROJE.md` #5 (rapor yeri) kararı bekliyor (genel erişim).
+- `.claude/settings.json` içindeki `deny` listesi tamamen boşaltılmış durumda (`git diff` ile görülür); yalnızca ssh/scp açılması istenmişti. Karar bekliyor.
+- Eski `/opt/postgres-ortak/session.md` notu eklenmedi.
+
+**Sıradaki adım:** Kullanıcı kararı: genel erişimin sürmesi (PROJE #5 güncellenmeli) ve `deny` listesinin geri konup konmayacağı.
+
+---
+
 ## 2026-11-26 — SuperBI salt okunur rol (`bist_readonly`) sunucuda oluşturuldu
 **Yapılanlar (sunucu, kullanıcı çalıştırdı; ben komut ve çıktıları doğruladım):**
 - Kuru kontrol (`deploy/superbi_readonly.sql` 1. bölüm, `ROLLBACK` ile): rol yoktu; 9 hedef tablo mevcut; PUBLIC ve `bist_readonly` için tablo yetkisi yoktu.
